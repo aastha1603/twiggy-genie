@@ -1,0 +1,451 @@
+<!doctype html><meta charset="utf-8" /><meta
+  name="viewport"
+  content="width=device-width,initial-scale=1"
+/><title>Twiggy Genie</title>
+<style>
+  body {
+    font: 15px system-ui;
+    max-width: 900px;
+    margin: auto;
+    padding: 12px;
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  main {
+    flex: 2;
+    min-width: 280px;
+  }
+  aside {
+    flex: 1;
+    min-width: 220px;
+  }
+  #log div {
+    padding: 8px;
+    margin: 6px 0;
+    background: #8882;
+    border-radius: 8px;
+    white-space: pre-wrap;
+  }
+  input,
+  select,
+  button {
+    font: inherit;
+    padding: 6px;
+    margin: 2px;
+  }
+</style>
+<main>
+  <h2>Twiggy Genie</h2>
+  <div id="auth">
+    <input id="email" placeholder="email" /><input
+      id="pw"
+      type="password"
+      placeholder="password"
+    /><br />
+    <select id="diet">
+      <option>veg</option>
+      <option>jain</option>
+      <option>eggetarian</option>
+      <option>nonveg</option>
+    </select>
+    <select id="city">
+      <option>Bengaluru</option>
+      <option>Mumbai</option>
+      <option>Delhi</option>
+      <option>Hyderabad</option>
+      <option>Chennai</option>
+      <option>Pune</option>
+    </select>
+    <input id="all" placeholder="allergens, comma separated" /><input
+      id="addr"
+      placeholder="address"
+    /><input id="bud" type="number" value="500" /><br />
+    <button onclick="auth('signup')">Sign up</button
+    ><button onclick="auth('login')">Log in</button>
+  </div>
+  <div id="log"></div>
+  <input
+    id="msg"
+    placeholder="Order something spicy under 300"
+    size="40"
+  /><button onclick="send()">Send</button>
+</main>
+<aside>
+  <h3>Cart</h3>
+  <div id="cart">Empty</div>
+</aside>
+<script>
+  let token;
+  const $ = (id) => document.getElementById(id),
+    H = () => ({
+      "content-type": "application/json",
+      authorization: "Bearer " + token,
+    });
+  const add = (t) => {
+    const d = document.createElement("div");
+    d.textContent = t;
+    $("log").append(d);
+  };
+  async function auth(kind) {
+    const r = await fetch("/api/" + kind, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        email: $("email").value,
+        password: $("pw").value,
+        profile: {
+          diet: $("diet").value,
+          city: $("city").value,
+          address: $("addr").value,
+          budget: +$("bud").value,
+          allergens: $("all")
+            .value.split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+        },
+      }),
+    });
+    const j = await r.json();
+    if (!r.ok) return add(j.detail);
+    token = j.token;
+    $("auth").hidden = true;
+    cart();
+  }
+  const lines = (c) =>
+    c.items
+      .map((i) => i.qty + " × " + i.name + " ₹" + i.line_total)
+      .join("\n") +
+    "\nTotal ₹" +
+    c.total;
+  async function cart() {
+    const c = await (await fetch("/cart", { headers: H() })).json();
+    $("cart").innerText = c.items.length ? lines(c) : "Empty";
+  }
+  async function send() {
+    const m = $("msg").value;
+    if (!m || !token) return;
+    $("msg").value = "";
+    add("You: " + m);
+    const r = await fetch("/chat", {
+        method: "POST",
+        headers: H(),
+        body: JSON.stringify({ message: m }),
+      }),
+      rd = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buf = "";
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) break;
+      buf += value;
+      const parts = buf.split("\n\n");
+      buf = parts.pop();
+      for (const p of parts) {
+        const e = JSON.parse(p.slice(6));
+        if (e.type == "tool") {
+          add("🔧 " + e.name + " " + JSON.stringify(e.args));
+          cart();
+        }
+        if (e.type == "text") add("Genie: " + e.text);
+        if (e.type == "preview")
+          add(
+            "Preview\n" +
+              lines(e) +
+              (e.over_budget ? "\nOver your budget" : "") +
+              "\nReply yes to order",
+          );
+      }
+    }
+    cart();
+  }
+  $("msg").onkeydown = (e) => {
+    if (e.key == "Enter") send();
+  };
+</script>
+<style>
+  body {
+    background: #fff7f0;
+    color: #222;
+  }
+  h2,
+  h3 {
+    color: #e8590c;
+  }
+  input,
+  select {
+    padding: 10px 14px;
+    margin: 4px;
+    border: 1px solid #ffd8bf;
+    border-radius: 10px;
+    background: #fff;
+  }
+  input:focus,
+  select:focus {
+    outline: 2px solid #fd7e14;
+  }
+  button {
+    padding: 10px 20px;
+    margin: 4px;
+    border: 0;
+    border-radius: 10px;
+    background: #fd7e14;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #e8590c;
+  }
+  aside {
+    background: #fff;
+    padding: 0 20px 16px;
+    border-radius: 14px;
+    box-shadow: 0 2px 12px #0001;
+    align-self: flex-start;
+  }
+</style>
+<style>
+  body {
+    max-width: 1050px;
+    background: linear-gradient(160deg, #fff4e6, #ffe8cc);
+    min-height: 100vh;
+  }
+  main {
+    background: #fff;
+    padding: 20px;
+    border-radius: 20px;
+    box-shadow: 0 8px 30px #e8590c22;
+  }
+  main h2 {
+    display: none;
+  }
+  .hero {
+    background: linear-gradient(120deg, #fd7e14, #e03131);
+    color: #fff;
+    padding: 22px;
+    border-radius: 16px;
+    font-size: 26px;
+    font-weight: 700;
+  }
+  .hero small {
+    display: block;
+    font-size: 14px;
+    font-weight: 400;
+    margin-top: 4px;
+  }
+  .foods {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 14px 0;
+  }
+  .foods button {
+    background: #fff4e6;
+    color: #222;
+    border: 1px solid #ffd8a8;
+    font-size: 40px;
+    padding: 12px 4px;
+    margin: 0;
+  }
+  .foods button span {
+    display: block;
+    font-size: 13px;
+  }
+  .foods button:hover {
+    background: #ffe8cc;
+    transform: translateY(-3px);
+  }
+  #log div {
+    background: #f8f9fa;
+    border-radius: 14px;
+  }
+  #log div.me {
+    background: #fd7e14;
+    color: #fff;
+    margin-left: 25%;
+  }
+  #msg {
+    width: 70%;
+  }
+</style>
+<script>
+  (() => {
+    const foods = [
+      ["🍛", "Curry", "spicy curry"],
+      ["🍕", "Pizza", "a pizza"],
+      ["🍔", "Burger", "a burger"],
+      ["🍨", "Dessert", "a dessert"],
+    ];
+    const top = document.createElement("div");
+    top.innerHTML =
+      '<div class="hero">🧞 Twiggy Genie<small>Bolo kya khana hai, Genie order karega</small></div><div class="foods"></div>';
+    foods.forEach(([icon, name, dish]) => {
+      const b = document.createElement("button");
+      b.innerHTML = icon + "<span>" + name + "</span>";
+      b.onclick = () => {
+        $("msg").value = "order " + dish + " under 300";
+        send();
+      };
+      top.querySelector(".foods").append(b);
+    });
+    document.querySelector("main").prepend(top);
+    new MutationObserver(() => {
+      for (const d of $("log").children)
+        if (d.textContent.startsWith("You:")) d.classList.add("me");
+    }).observe($("log"), { childList: true });
+  })();
+</script>
+<style>
+  body {
+    max-width: none;
+    margin: 0;
+    padding: 24px;
+    box-sizing: border-box;
+    flex-wrap: nowrap;
+  }
+  main {
+    flex: 3;
+  }
+  aside {
+    flex: 1;
+    position: sticky;
+    top: 24px;
+  }
+  .hero {
+    font-size: 40px;
+    padding: 40px;
+  }
+  .hero small {
+    font-size: 18px;
+  }
+  .foods {
+    gap: 18px;
+    margin: 20px 0;
+  }
+  .foods button {
+    font-size: 72px;
+    padding: 24px 8px;
+  }
+  .foods button span {
+    font-size: 18px;
+  }
+  #auth:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  #auth br {
+    display: none;
+  }
+  #auth input,
+  #auth select,
+  #auth button {
+    margin: 0;
+    min-width: 0;
+  }
+  #msg {
+    width: calc(100% - 130px);
+    box-sizing: border-box;
+  }
+  @media (max-width: 800px) {
+    body {
+      flex-wrap: wrap;
+    }
+    .foods {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+</style>
+<style>
+  body {
+    background: radial-gradient(
+      circle at top left,
+      #ffd8a8,
+      #fff4e6 45%,
+      #ffe3e3
+    );
+  }
+  main,
+  aside {
+    border: 1px solid #fff;
+    border-radius: 28px;
+    box-shadow: 0 20px 50px #e8590c26;
+  }
+  .hero {
+    background: linear-gradient(120deg, #ff922b, #f03e3e, #d6336c);
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "🍕 🍔 🍜";
+    position: absolute;
+    right: 30px;
+    top: 50%;
+    transform: translateY(-50%) rotate(-8deg);
+    font-size: 70px;
+  }
+  .foods button {
+    border: 0;
+    border-radius: 22px;
+    box-shadow: 0 6px 16px #0000000f;
+    transition: 0.2s;
+  }
+  .foods button:nth-child(1) {
+    background: #fff3bf;
+  }
+  .foods button:nth-child(2) {
+    background: #ffe3e3;
+  }
+  .foods button:nth-child(3) {
+    background: #d3f9d8;
+  }
+  .foods button:nth-child(4) {
+    background: #f3d9fa;
+  }
+  .foods button:hover {
+    transform: translateY(-8px) scale(1.03);
+    box-shadow: 0 14px 26px #00000024;
+  }
+  input,
+  select {
+    font-size: 16px;
+  }
+  #msg {
+    padding: 18px 24px;
+    border: 2px solid #ffc078;
+    border-radius: 40px;
+  }
+  #msg + button {
+    padding: 18px 34px;
+    border-radius: 40px;
+    background: linear-gradient(120deg, #ff922b, #f03e3e);
+  }
+  #log div {
+    padding: 14px 18px;
+    box-shadow: 0 2px 8px #0000000d;
+  }
+  aside {
+    background: #fff;
+    padding: 24px;
+  }
+  aside h3 {
+    font-size: 24px;
+    margin-top: 0;
+  }
+  aside h3::before {
+    content: "🛒 ";
+  }
+  #cart {
+    background: #fff4e6;
+    border: 2px dashed #ffc078;
+    border-radius: 16px;
+    padding: 18px;
+    line-height: 1.8;
+  }
+  @media (max-width: 1100px) {
+    .hero::after {
+      display: none;
+    }
+  }
+</style>
