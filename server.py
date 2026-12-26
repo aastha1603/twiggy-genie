@@ -15,7 +15,7 @@ def expose(fn):  # same signature minus the token, which comes from the bearer h
     sig = inspect.signature(fn)
     ctxp = inspect.Parameter("ctx", inspect.Parameter.KEYWORD_ONLY, annotation=Context)
     ps = [p.replace(kind=p.KEYWORD_ONLY, annotation=type(p.default) if p.default not in (p.empty, None)
-          else {"cuisine": str | None, "max_price": int | None, "max_eta": int | None}.get(p.name, str))
+          else {"cuisine": str | None, "query": str | None,  "max_price": int | None, "max_eta": int | None}.get(p.name, str))
           for p in list(sig.parameters.values())[1:]]
     tool.__signature__ = sig.replace(parameters=[ctxp, *ps], return_annotation=dict[str, Any])
     tool.__annotations__ = {p.name: p.annotation for p in [ctxp, *ps]} | {"return": dict[str, Any]}

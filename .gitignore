@@ -1,0 +1,4 @@
+venv/
+genie.db
+__pycache__/
+eval_results_*.json

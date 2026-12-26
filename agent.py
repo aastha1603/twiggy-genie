@@ -35,7 +35,8 @@ async def run(token, text):
                 "allow_over_budget": pending["over_budget"]}
         res = await rpc(token, "tools/call", {"name": "place_order", "arguments": args})
         yield {"type": "tool", "name": "place_order", "args": args}
-        yield say(res["content"][0]["text"]); return
+        o = res.get("structuredContent")
+        yield say(f"Order placed! 🎉 ID {o['order_id']}, total ₹{o['total']}" if o else res["content"][0]["text"]); return
     tools = [{"name": t["name"], "description": t.get("description", ""), "parametersJsonSchema": t["inputSchema"]}
              for t in (await rpc(token, "tools/list", {}))["tools"] if t["name"] != "place_order"]
     msgs = s["history"] + [{"role": "user", "parts": [{"text": text}]}]
@@ -46,6 +47,7 @@ async def run(token, text):
                 headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
                 json={"systemInstruction": {"parts": [{"text": system}]}, "contents": msgs,
                       "tools": [{"functionDeclarations": tools}]})
+            print("GEMINI", r.status_code, r.text[:600]);
             r.raise_for_status(); data = r.json()
             yield {"type": "usage", **data.get("usageMetadata", {})}
             content = data["candidates"][0]["content"]; msgs.append(content)  # keeps thought signatures
