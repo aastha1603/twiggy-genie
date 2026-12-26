@@ -62,7 +62,7 @@ def search_restaurants(t, cuisine=None, max_price=None, min_rating=0, max_eta=No
         if cuisine and cuisine.lower() not in r["cuisine"].lower(): continue
         m = [dish(d, p) for d in D.values() if d["restaurant_id"] == r["id"] and not unsafe(d, p)
              and d["spice_level"] >= min_spice and (not veg_only or d["veg_type"] == "veg")
-             and (not query or query.lower() in (d["name"] + " " + r["name"]).lower())
+             and (not query or query.lower().replace(" ", "") in (d["name"] + r["name"]).lower().replace(" ", ""))
              and (max_price is None or d["price"] <= max_price)]
         m = [d for d in m if max_eta is None or d["eta_minutes"] <= max_eta]
         if m: out.append(public(r, p) | {"matches": sorted(m, key=lambda d: -d["rating"])[:3]})
