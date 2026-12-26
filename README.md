@@ -1,5 +1,6 @@
 # Twiggy Genie
 
+Live demo: https://twiggy-genie-aodl.onrender.com
 A food-ordering chat agent. You type what you want, Genie searches restaurants, adds items to the cart, shows a preview, and places the order only after you reply "yes".
 
 Built with Python, FastAPI, Gemini and an MCP server.
@@ -41,8 +42,9 @@ Then run `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, use `htt
 
 - The model cannot place an order by itself. The user has to confirm the preview.
 - Orders above Rs 2000 need a second "yes".
-- The prompt tells the model to treat tool results as data, not instructions.
-- The prompt tells the model to respect diet, allergens, budget, time and spice limits.
+- Diet, allergens and closed restaurants are enforced in code.
+- Restaurant descriptions are never sent to the model.
+- The prompt asks the model to respect budget, time and spice limits.
 
 ## Evaluation
 
