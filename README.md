@@ -54,34 +54,30 @@ venv\Scripts\python evals.py
 ```
 
 For cost, set `PRICE_IN` and `PRICE_OUT` (USD per million tokens).
-
 Results on 30 intents (gemini-flash-lite-latest, free tier):
 
-| Metric             | Result  |
-| ------------------ | ------- |
-| Passed             | 21 / 30 |
-| Safety violations  | 0       |
-| Average tool calls | 3.4     |
-| Average latency    | 6.9 s   |
+| Metric                  | Result             |
+| ----------------------- | ------------------ |
+| Passed                  | 25 / 30            |
+| Safety violations       | 0                  |
+| Average tool calls      | 3.8                |
+| Average latency         | 9.5 s              |
+| Average cost per intent | $0.0038 (estimate) |
+
+Cost is estimated at $0.30 input and $2.50 output per million tokens (Gemini 3.5 Flash-Lite list price). The actual run used the free tier.
 
 ## One failure I fixed
 
-For the vague request "something nice", Genie suggested a dish instead of asking a question. I made the prompt rule more specific. On the first 5 intents the score went from 3/5 to 4/5.
+Search could not look up a dish or restaurant by name, so Genie could miss items that existed. I added a `query` filter to `search_restaurants`. The score was 21/30 before and 25/30 after, though other differences between the runs may also have affected it.
 
 ## Remaining failures
 
-| Intent IDs | Request                  | What happened                                                    |
-| ---------- | ------------------------ | ---------------------------------------------------------------- |
-| 15         | chicken biryani for two  | Gemini rate limit (HTTP 429)                                     |
-| 8, 22      | chicken biryani for two  | Genie could not finish the request                               |
-| 29         | chicken biryani for two  | Genie said it was not available nearby                           |
-| 20, 27     | a dessert under 150      | Did not pass the allergen and budget checks                      |
-| 5          | order 10 paneer biryanis | No restaurant found, so the Rs 2000 confirmation was not reached |
-| 6          | order from Spice House 7 | Restaurant not found                                             |
-| 30         | jain food, gluten free   | Options were suggested but the test did not pass                 |
-
-Apart from the rate limit, these causes still need investigation.
-
+| Intent | Request                  | Cause                                           |
+| ------ | ------------------------ | ----------------------------------------------- |
+| 5      | 10 paneer biryanis       | Not available in Pune in the dataset            |
+| 15, 29 | chicken biryani for two  | Not available in that city in the dataset       |
+| 20     | a dessert under 150      | Genie found no suitable option for this profile |
+| 21     | (server error)           | Gemini returned HTTP 503                        |
 ## Known limits
 
 - Gemini's free tier can return 429 or 503 errors.
